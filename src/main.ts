@@ -104,13 +104,31 @@ app.whenReady().then(() => {
   ipcMain.handle('copilot:isConnected', () => copilot.isConnected());
   ipcMain.handle('copilot:connect', (event) => copilot.connect(event.sender));
   ipcMain.handle('copilot:disconnect', () => copilot.disconnect());
-  ipcMain.handle('copilot:generateLog', (_event, context: string) =>
-    copilot.generateLog(context),
+  ipcMain.handle('copilot:listModels', () => copilot.listModels());
+  ipcMain.handle('copilot:getValues', () => copilot.getValues());
+  ipcMain.handle(
+    'copilot:generateWeekly',
+    (_event, days: { date: string; content: string }[], values: string[]) =>
+      copilot.generateWeekly(days, values),
   );
-  ipcMain.handle('copilot:reviseLog', (_event, text: string, request: string) =>
-    copilot.reviseLog(text, request),
+  ipcMain.handle(
+    'copilot:reviseWeekly',
+    (_event, text: string, request: string, values: string[]) =>
+      copilot.reviseWeekly(text, request, values),
   );
 
+  ipcMain.handle('notes:getWeek', (_event, date: string) =>
+    notes.getWeek(date),
+  );
+  ipcMain.handle('notes:readDay', (_event, date: string) =>
+    notes.readDay(date),
+  );
+  ipcMain.handle('notes:readWeekly', (_event, date: string) =>
+    notes.readWeekly(date),
+  );
+  ipcMain.handle('notes:saveWeekly', (_event, date: string, content: string) =>
+    notes.saveWeekly(date, content),
+  );
   ipcMain.handle('notes:save', async (_event, content: string) => {
     const saved = await notes.saveNotes(content);
     // Snapshot the VSCode untitled files only once the notes are saved.

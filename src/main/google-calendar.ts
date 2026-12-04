@@ -4,6 +4,12 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 
+import rehypeParse from 'rehype-parse';
+import rehypeRemark from 'rehype-remark';
+import remarkGfm from 'remark-gfm';
+import remarkStringify from 'remark-stringify';
+import { unified } from 'unified';
+
 import type { CalendarEvent } from '../shared/types';
 import { getSecret } from './secrets';
 import { getTodayRange } from './today';
@@ -182,6 +188,7 @@ interface GoogleEvent {
   status?: string;
   summary?: string;
   htmlLink?: string;
+  description?: string;
   start?: { dateTime?: string; date?: string };
   attendees?: {
     email?: string;
@@ -207,6 +214,27 @@ function describeAttendees(e: GoogleEvent): string | undefined {
   }
   const names = confirmed.map((a) => a.displayName || a.email || 'Unknown');
   return `Attendees: ${names.join(', ')}`;
+}
+
+/** Event descriptions are plain text or HTML; convert them to markdown. */
+function describeEvent(e: GoogleEvent): string | undefined {
+  const description = e.description
+    ? String(
+        unified()
+          .use(rehypeParse, { fragment: true })
+          .use(rehypeRemark)
+          .use(remarkGfm)
+          .use(remarkStringify)
+          .processSync(
+            // Plain-text descriptions rely on newlines, which HTML would collapse.
+            /<[a-z][^>]*>/i.test(e.description)
+              ? e.description
+              : e.description.replace(/\n/g, '<br>'),
+          ),
+      ).trim()
+    : '';
+  const parts = [description, describeAttendees(e)].filter(Boolean);
+  return parts.length > 0 ? parts.join('\n\n') : undefined;
 }
 
 export async function getTodayEvents(): Promise<CalendarEvent[]> {
@@ -243,6 +271,6 @@ export async function getTodayEvents(): Promise<CalendarEvent[]> {
       start: e.start?.dateTime ?? e.start?.date ?? '',
       allDay: !e.start?.dateTime,
       url: e.htmlLink ?? 'https://calendar.google.com',
-      content: describeAttendees(e),
+      content: describeEvent(e),
     }));
 }

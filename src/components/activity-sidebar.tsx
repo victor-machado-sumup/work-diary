@@ -457,7 +457,7 @@ export function ActivitySidebar({
   selectedId,
   onSelect,
   onRemove,
-  onShowNotes,
+  onShowLog,
 }: {
   className?: string;
   sources: ActivitySources;
@@ -466,14 +466,14 @@ export function ActivitySidebar({
   selectedId: string | null;
   onSelect: (id: string) => void;
   onRemove: (id: string) => void;
-  onShowNotes: () => void;
+  onShowLog: () => void;
 }) {
   const { calendar, github, slack, jira, vscode, notion } = sources;
 
   return (
     <aside className={className}>
-      <Button size="sm" className="mb-3 w-full" onClick={onShowNotes}>
-        Show Notes
+      <Button size="sm" className="mb-3 w-full" onClick={onShowLog}>
+        Show full log
       </Button>
       <h2 className="mb-2 px-1 text-sm font-semibold">Today's activity</h2>
       <p className="mb-3 px-1 text-xs text-muted-foreground">

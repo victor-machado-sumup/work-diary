@@ -140,11 +140,18 @@ function oneLine(text: string, max = 100): string {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
 
-/** One "- Name: text" bullet per message; multi-line text stays inside the bullet. */
-async function formatMessages(messages: SlackMessage[]): Promise<string> {
+/**
+ * One "- Name: text" bullet per message; multi-line text stays inside the bullet.
+ * The user's own messages are marked "(me)" so readers can tell them apart.
+ */
+async function formatMessages(
+  messages: SlackMessage[],
+  me: string,
+): Promise<string> {
   const lines = await Promise.all(
     messages.map(async (m) => {
-      const who = m.user ? await userName(m.user) : (m.username ?? 'unknown');
+      const name = m.user ? await userName(m.user) : (m.username ?? 'unknown');
+      const who = m.user === me ? `${name} (me)` : name;
       const text = (await formatText(m.text ?? '')).replace(/\n/g, '\n  ');
       return `- ${who}: ${text}`;
     }),
@@ -269,7 +276,7 @@ export async function getTodayActivity(): Promise<SlackActivity[]> {
       time: new Date(Number(messages[firstToday].ts) * 1000).toISOString(),
       summary: `${channelLabel}: ${oneLine(await formatText(root.text ?? ''))}`,
       url: `${workspaceUrl}archives/${c.channel.id}/p${c.threadTs.replace('.', '')}`,
-      content: await formatMessages(messages.slice(from)),
+      content: await formatMessages(messages.slice(from), me),
     });
   }
 
@@ -391,7 +398,7 @@ export async function getTodayActivity(): Promise<SlackActivity[]> {
       time: new Date(Number(first.ts) * 1000).toISOString(),
       summary: `${label}: ${oneLine(await formatText(first.text ?? ''))}`,
       url: `${workspaceUrl}archives/${channel}/p${first.ts.replace('.', '')}`,
-      content: await formatMessages(messages),
+      content: await formatMessages(messages, me),
     });
   }
 

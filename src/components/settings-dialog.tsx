@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { ModelPicker } from '@/components/model-picker';
 import { Input } from '@/components/ui/input';
 import {
   Dialog,
@@ -27,6 +28,11 @@ const FIELDS: { key: SecretKey; label: string }[] = [
 ];
 
 const OPTIONS: { key: SettingKey; label: string; hint: string }[] = [
+  {
+    key: 'WORK_DIARY_MY_NAMES',
+    label: 'My names (comma-separated)',
+    hint: 'e.g. Jane Doe, jane, jane.doe@company.com, @jdoe',
+  },
   {
     key: 'WORK_DIARY_COPILOT_MODEL',
     label: 'Copilot model',
@@ -252,8 +258,22 @@ export function SettingsDialog({
           {tab === 'general' && (
             <>
               {renderOption(
-                OPTIONS.find((o) => o.key === 'WORK_DIARY_COPILOT_MODEL')!,
+                OPTIONS.find((o) => o.key === 'WORK_DIARY_MY_NAMES')!,
               )}
+              <ModelPicker
+                value={
+                  optionValues.WORK_DIARY_COPILOT_MODEL ??
+                  options?.WORK_DIARY_COPILOT_MODEL.value ??
+                  ''
+                }
+                fromEnv={options?.WORK_DIARY_COPILOT_MODEL.source === 'env'}
+                onChange={(model) =>
+                  setOptionValues((v) => ({
+                    ...v,
+                    WORK_DIARY_COPILOT_MODEL: model,
+                  }))
+                }
+              />
               {renderCheckbox(
                 'WORK_DIARY_AUTO_GENERATE',
                 'Generate the log automatically once activity is loaded',
@@ -274,7 +294,8 @@ export function SettingsDialog({
               {OPTIONS.filter(
                 (o) =>
                   !JIRA_KEYS.includes(o.key) &&
-                  o.key !== 'WORK_DIARY_COPILOT_MODEL',
+                  o.key !== 'WORK_DIARY_COPILOT_MODEL' &&
+                  o.key !== 'WORK_DIARY_MY_NAMES',
               ).map(renderOption)}
               <hr className="border-border" />
               <h3 className="text-sm font-semibold">Jira</h3>

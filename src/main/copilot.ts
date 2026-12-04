@@ -2,6 +2,7 @@ import { app, safeStorage, shell, type WebContents } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { CopilotModel } from '../shared/types';
 import { getSetting } from './settings';
 
 // VS Code's GitHub Copilot OAuth app (public client id, device flow).
@@ -144,31 +145,64 @@ let endpointCache = new Map<string, Endpoint>();
  * offer /chat/completions, or list no endpoints at all (e.g. gpt-4.1), use chat
  * completions. Models served only on /responses (e.g. gpt-6.2-sol) use it.
  */
-async function resolveEndpoint(
-  modelId: string,
-  token: string,
-): Promise<Endpoint> {
-  const known = endpointCache.get(modelId);
-  if (known) return known;
+interface RawModel {
+  id: string;
+  name?: string;
+  vendor?: string;
+  model_picker_enabled?: boolean;
+  capabilities?: { type?: string };
+  supported_endpoints?: string[];
+}
+
+function endpointOf(m: RawModel): Endpoint | null {
+  const eps = m.supported_endpoints;
+  if (!eps || eps.length === 0 || eps.includes('/chat/completions')) {
+    return 'chat-completions';
+  }
+  return eps.includes('/responses') ? 'responses' : null;
+}
+
+/** Lists the models of the user's Copilot subscription and refreshes the endpoint cache. */
+async function fetchModels(token: string): Promise<RawModel[]> {
   const res = await fetch(MODELS_URL, {
     headers: { Authorization: `Bearer ${token}`, ...HEADERS },
   });
   if (!res.ok) {
     throw new Error(`Could not list Copilot models (${res.status}).`);
   }
-  const body = (await res.json()) as {
-    data?: { id: string; supported_endpoints?: string[] }[];
-  };
+  const body = (await res.json()) as { data?: RawModel[] };
+  const models = body.data ?? [];
   endpointCache = new Map(
-    (body.data ?? []).map((m): [string, Endpoint] => {
-      const eps = m.supported_endpoints;
-      const endpoint: Endpoint =
-        eps && !eps.includes('/chat/completions') && eps.includes('/responses')
-          ? 'responses'
-          : 'chat-completions';
-      return [m.id, endpoint];
+    models.flatMap((m): [string, Endpoint][] => {
+      const endpoint = endpointOf(m);
+      return endpoint ? [[m.id, endpoint]] : [];
     }),
   );
+  return models;
+}
+
+/** Chat models the user can pick that this app can call (/chat/completions or /responses). */
+export async function listModels(): Promise<CopilotModel[]> {
+  const models = await fetchModels(await getCopilotToken());
+  return models
+    .filter(
+      (m) =>
+        m.model_picker_enabled !== false &&
+        (m.capabilities?.type === undefined ||
+          m.capabilities.type === 'chat') &&
+        endpointOf(m) !== null,
+    )
+    .map((m) => ({ id: m.id, name: m.name ?? m.id, vendor: m.vendor }))
+    .sort((x, y) => x.name.localeCompare(y.name));
+}
+
+async function resolveEndpoint(
+  modelId: string,
+  token: string,
+): Promise<Endpoint> {
+  const known = endpointCache.get(modelId);
+  if (known) return known;
+  await fetchModels(token);
   const endpoint = endpointCache.get(modelId);
   if (!endpoint) {
     throw new Error(
@@ -249,32 +283,74 @@ async function complete(system: string, user: string): Promise<string> {
   return text;
 }
 
-function buildSystemPrompt(): string {
-  return readPrompt('main-prompt.md')
-    .replace('{{example}}', () => readPrompt('example.md').trim())
-    .replace('{{criteria}}', () => readPrompt('criteria.md').trim());
+export interface CompanyValue {
+  name: string;
+  description: string;
 }
 
-export function generateLog(activityContext: string): Promise<string> {
+/** Parses prompts/values.md: one "## Name" heading per value. */
+export function getValues(): CompanyValue[] {
+  const text = readPrompt('values.md').replace(/<!--[\s\S]*?-->/g, '');
+  // Entries that share a title are merged, keeping each description verbatim.
+  const byName = new Map<string, string[]>();
+  for (const block of text.split(/^## +/m).slice(1)) {
+    const [name, ...rest] = block.split('\n');
+    const description = rest.join('\n').trim();
+    if (!name.trim()) continue;
+    byName.set(name.trim(), [...(byName.get(name.trim()) ?? []), description]);
+  }
+  return [...byName].map(([name, descriptions]) => ({
+    name,
+    description: descriptions.join('\n\n'),
+  }));
+}
+
+function buildWeeklyPrompt(valueNames: string[]): string {
+  const selected = getValues().filter((v) => valueNames.includes(v.name));
+  if (selected.length === 0) throw new Error('Select at least one value.');
+  const values = selected
+    .map((v) => `## ${v.name}\n\n${v.description}`)
+    .join('\n\n');
+  const names = getSetting('WORK_DIARY_MY_NAMES')
+    .split(/[,\n]/)
+    .map((n) => n.trim())
+    .filter(Boolean);
+  const identity =
+    names.length > 0
+      ? `- The user is identified in the logs by any of these names, handles or emails (case-insensitive): ${names.map((n) => `"${n}"`).join(', ')}. Anything written, authored or done by one of them is the user's own action; anything by someone else is not.`
+      : '';
+  return readPrompt('weekly-prompt.md')
+    .replace('{{identity}}', () => identity)
+    .replace('{{values}}', () => values);
+}
+
+export function generateWeekly(
+  days: { date: string; content: string }[],
+  valueNames: string[],
+): Promise<string> {
+  const logs = days
+    .map((d) => `# Daily log ${d.date}\n\n${d.content.trim()}`)
+    .join('\n\n---\n\n');
   return complete(
-    buildSystemPrompt(),
-    `Here is the activity of the day:\n\n${activityContext}`,
+    buildWeeklyPrompt(valueNames),
+    `Here are the daily logs of the week:\n\n${logs}`,
   );
 }
 
-export function reviseLog(
+export function reviseWeekly(
   currentText: string,
   request: string,
+  valueNames: string[],
 ): Promise<string> {
-  const system = `${buildSystemPrompt()}
+  const system = `${buildWeeklyPrompt(valueNames)}
 
 ## Revision
 
-You will receive a log you wrote earlier (possibly edited by the user) and a
-change request. Apply the request to the log and output
-the full revised log only, following all the rules above.`;
+You will receive a digest you wrote earlier (possibly edited by the user) and a
+change request. Apply the request and output the full revised digest only,
+following all the rules above.`;
   return complete(
     system,
-    `Current log:\n\n${currentText}\n\nChange request:\n\n${request}`,
+    `Current digest:\n\n${currentText}\n\nChange request:\n\n${request}`,
   );
 }

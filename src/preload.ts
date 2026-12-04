@@ -60,9 +60,12 @@ const copilot: CopilotApi = {
   isConnected: () => ipcRenderer.invoke('copilot:isConnected'),
   connect: () => ipcRenderer.invoke('copilot:connect'),
   disconnect: () => ipcRenderer.invoke('copilot:disconnect'),
-  generateLog: (context) => ipcRenderer.invoke('copilot:generateLog', context),
-  reviseLog: (text, request) =>
-    ipcRenderer.invoke('copilot:reviseLog', text, request),
+  listModels: () => ipcRenderer.invoke('copilot:listModels'),
+  getValues: () => ipcRenderer.invoke('copilot:getValues'),
+  generateWeekly: (days, values) =>
+    ipcRenderer.invoke('copilot:generateWeekly', days, values),
+  reviseWeekly: (text, request, values) =>
+    ipcRenderer.invoke('copilot:reviseWeekly', text, request, values),
   onDeviceCode: (callback) => {
     const listener = (_e: unknown, info: CopilotDeviceCode) => callback(info);
     ipcRenderer.on('copilot:deviceCode', listener);
@@ -85,6 +88,11 @@ contextBridge.exposeInMainWorld('settings', settings);
 
 const notes: NotesApi = {
   save: (content) => ipcRenderer.invoke('notes:save', content),
+  getWeek: (date) => ipcRenderer.invoke('notes:getWeek', date),
+  readDay: (date) => ipcRenderer.invoke('notes:readDay', date),
+  readWeekly: (date) => ipcRenderer.invoke('notes:readWeekly', date),
+  saveWeekly: (date, content) =>
+    ipcRenderer.invoke('notes:saveWeekly', date, content),
   quit: () => ipcRenderer.invoke('app:quit'),
 };
 contextBridge.exposeInMainWorld('notes', notes);

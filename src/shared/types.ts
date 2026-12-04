@@ -111,10 +111,21 @@ export interface CopilotApi {
   /** Runs the GitHub device flow; resolves once the user approved it. */
   connect: () => Promise<void>;
   disconnect: () => Promise<void>;
-  /** Generates the initial log text from the activity context. */
-  generateLog: (activityContext: string) => Promise<string>;
-  /** Applies a change request to the current log text. */
-  reviseLog: (text: string, request: string) => Promise<string>;
+  /** Models of the user's Copilot subscription that the app can call. */
+  listModels: () => Promise<CopilotModel[]>;
+  /** The company values (from prompts/values.md). */
+  getValues: () => Promise<CompanyValue[]>;
+  /** Generates a weekly digest from daily logs, for the named values. */
+  generateWeekly: (
+    days: { date: string; content: string }[],
+    values: string[],
+  ) => Promise<string>;
+  /** Applies a change request to the current weekly digest. */
+  reviseWeekly: (
+    text: string,
+    request: string,
+    values: string[],
+  ) => Promise<string>;
   /** Returns an unsubscribe function. */
   onDeviceCode: (callback: (info: CopilotDeviceCode) => void) => () => void;
 }
@@ -138,6 +149,7 @@ export interface SecretsApi {
 
 export type SettingKey =
   | 'WORK_DIARY_COPILOT_MODEL'
+  | 'WORK_DIARY_MY_NAMES'
   | 'WORK_DIARY_SHOW_ON_TOP'
   | 'WORK_DIARY_AUTO_GENERATE'
   | 'WORK_DIARY_SLACK_LOOKBACK_DAYS'
@@ -157,7 +169,41 @@ export interface SettingsApi {
   set: (values: Partial<Record<SettingKey, string>>) => Promise<void>;
 }
 
+export interface CopilotModel {
+  id: string;
+  name: string;
+  vendor?: string;
+}
+
+export interface CompanyValue {
+  name: string;
+  description: string;
+}
+
+export interface WeekDay {
+  /** YYYY-MM-DD. */
+  date: string;
+  exists: boolean;
+  size: number;
+}
+
+export interface WeekInfo {
+  /** Monday, YYYY-MM-DD. */
+  start: string;
+  /** ISO week label, e.g. 2026-W49. */
+  label: string;
+  days: WeekDay[];
+  hasDigest: boolean;
+}
+
 export interface NotesApi {
+  /** Days (Mon..Sun) of the week containing the date and which daily files exist. */
+  getWeek: (date: string) => Promise<WeekInfo>;
+  readDay: (date: string) => Promise<string>;
+  /** The saved digest of the week containing the date, or null. */
+  readWeekly: (date: string) => Promise<string | null>;
+  /** Saves to ~/.config/work-diary/YYYY-Www.md; returns the path. */
+  saveWeekly: (date: string, content: string) => Promise<string>;
   /** Saves the notes to ~/.config/work-diary/YYYY-MM-DD.md; returns the path. */
   save: (content: string) => Promise<string>;
   quit: () => Promise<void>;
