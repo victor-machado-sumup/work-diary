@@ -304,9 +304,7 @@ function App() {
             void sources.calendar.load();
           }
           if (touched('WORK_DIARY_GITHUB_TOKEN')) void sources.github.load();
-          if (
-            touched('WORK_DIARY_SLACK_TOKEN', 'WORK_DIARY_SLACK_LOOKBACK_DAYS')
-          ) {
+          if (touched('WORK_DIARY_SLACK_LOOKBACK_DAYS')) {
             void sources.slack.load();
           }
           if (

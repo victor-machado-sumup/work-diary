@@ -22,6 +22,9 @@ const github: GithubApi = {
 contextBridge.exposeInMainWorld('github', github);
 
 const slack: SlackApi = {
+  isConnected: () => ipcRenderer.invoke('slack:isConnected'),
+  connect: () => ipcRenderer.invoke('slack:connect'),
+  disconnect: () => ipcRenderer.invoke('slack:disconnect'),
   getTodayActivity: () => ipcRenderer.invoke('slack:getTodayActivity'),
 };
 contextBridge.exposeInMainWorld('slack', slack);

@@ -21,7 +21,8 @@ const FIELDS: { key: SecretKey; label: string }[] = [
   { key: 'WORK_DIARY_GOOGLE_CLIENT_ID', label: 'Google client ID' },
   { key: 'WORK_DIARY_GOOGLE_CLIENT_SECRET', label: 'Google client secret' },
   { key: 'WORK_DIARY_GITHUB_TOKEN', label: 'GitHub token' },
-  { key: 'WORK_DIARY_SLACK_TOKEN', label: 'Slack token' },
+  { key: 'WORK_DIARY_SLACK_CLIENT_ID', label: 'Slack client ID' },
+  { key: 'WORK_DIARY_SLACK_CLIENT_SECRET', label: 'Slack client secret' },
   { key: 'WORK_DIARY_JIRA_TOKEN', label: 'Jira API token' },
 ];
 
@@ -53,7 +54,7 @@ const OPTIONS: { key: SettingKey; label: string; hint: string }[] = [
   },
 ];
 
-// Slack is currently disabled, so it never forces the dialog open.
+// Only these force the dialog open; Slack and Jira are optional like Notion/VSCode.
 const REQUIRED: SecretKey[] = [
   'WORK_DIARY_GOOGLE_CLIENT_ID',
   'WORK_DIARY_GOOGLE_CLIENT_SECRET',

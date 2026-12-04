@@ -12,6 +12,7 @@ import * as notionMcp from './main/notion-mcp';
 import * as secrets from './main/secrets';
 import * as settings from './main/settings';
 import * as slack from './main/slack';
+import * as slackAuth from './main/slack-auth';
 import * as vscode from './main/vscode';
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
@@ -83,10 +84,10 @@ app.whenReady().then(() => {
     app.dock?.setIcon(join(app.getAppPath(), 'assets', 'icon.png'));
   }
   ipcMain.handle('github:getTodayActivity', () => github.getTodayActivity());
-  // TODO: Slack disabled until IT grants the token scopes. Restore by returning slack.getTodayActivity().
-  ipcMain.handle('slack:getTodayActivity', () =>
-    false ? slack.getTodayActivity() : [],
-  );
+  ipcMain.handle('slack:isConnected', () => slackAuth.isConnected());
+  ipcMain.handle('slack:connect', () => slackAuth.connect());
+  ipcMain.handle('slack:disconnect', () => slackAuth.disconnect());
+  ipcMain.handle('slack:getTodayActivity', () => slack.getTodayActivity());
   ipcMain.handle('jira:getTodayActivity', () => jira.getTodayActivity());
   ipcMain.handle('notion:isConnected', () => notionMcp.isConnected());
   ipcMain.handle('notion:connect', () => notionMcp.connect());

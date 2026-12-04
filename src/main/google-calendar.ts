@@ -183,6 +183,30 @@ interface GoogleEvent {
   summary?: string;
   htmlLink?: string;
   start?: { dateTime?: string; date?: string };
+  attendees?: {
+    email?: string;
+    displayName?: string;
+    responseStatus?: string;
+    self?: boolean;
+    resource?: boolean;
+  }[];
+}
+
+const MAX_LISTED_ATTENDEES = 15;
+
+function describeAttendees(e: GoogleEvent): string | undefined {
+  const confirmed = (e.attendees ?? []).filter(
+    (a) =>
+      (a.responseStatus === 'accepted' || a.responseStatus === 'needsAction') &&
+      !a.self &&
+      !a.resource,
+  );
+  if (confirmed.length === 0) return undefined;
+  if (confirmed.length > MAX_LISTED_ATTENDEES) {
+    return `Attendees: more than ${MAX_LISTED_ATTENDEES} people`;
+  }
+  const names = confirmed.map((a) => a.displayName || a.email || 'Unknown');
+  return `Attendees: ${names.join(', ')}`;
 }
 
 export async function getTodayEvents(): Promise<CalendarEvent[]> {
@@ -219,5 +243,6 @@ export async function getTodayEvents(): Promise<CalendarEvent[]> {
       start: e.start?.dateTime ?? e.start?.date ?? '',
       allDay: !e.start?.dateTime,
       url: e.htmlLink ?? 'https://calendar.google.com',
+      content: describeAttendees(e),
     }));
 }

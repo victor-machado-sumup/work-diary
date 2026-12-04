@@ -14,7 +14,12 @@ import { Button } from '@/components/ui/button';
 import '../shared/types';
 
 export type Source =
-  'github' | 'calendar' | 'slack' | 'jira' | 'vscode' | 'notion';
+  | 'github'
+  | 'calendar'
+  | 'slack'
+  | 'jira'
+  | 'vscode'
+  | 'notion';
 
 export interface ActivityItem {
   id: string;
@@ -80,6 +85,7 @@ function useGithubActivity() {
 }
 
 function useSlackActivity() {
+  const [connected, setConnected] = useState<boolean | null>(null);
   const [items, setItems] = useState<ActivityItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -89,6 +95,12 @@ function useSlackActivity() {
     setBusy(true);
     setError(null);
     try {
+      const isConnected = await window.slack.isConnected();
+      setConnected(isConnected);
+      if (!isConnected) {
+        setItems([]);
+        return;
+      }
       const activity = await window.slack.getTodayActivity();
       setItems(
         activity.map((a) => ({
@@ -112,11 +124,39 @@ function useSlackActivity() {
     }
   }, []);
 
+  const connect = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await window.slack.connect();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+      return;
+    }
+    await load();
+  }, [load]);
+
+  const disconnect = useCallback(async () => {
+    await window.slack.disconnect();
+    setConnected(await window.slack.isConnected());
+    setItems([]);
+  }, []);
+
   useEffect(() => {
     void load();
   }, [load]);
 
-  return { items, busy, loaded, error, load };
+  return {
+    connected,
+    items,
+    busy,
+    loaded,
+    error,
+    load,
+    connect,
+    disconnect,
+  };
 }
 
 function useJiraActivity() {
@@ -306,6 +346,7 @@ function useCalendarActivity() {
               }),
           summary: e.title,
           url: e.url,
+          content: e.content,
         })),
       );
     } catch (e) {
@@ -473,15 +514,25 @@ export function ActivitySidebar({
         {github.error && (
           <p className="break-words text-red-400">{github.error}</p>
         )}
-        <div className="flex gap-2 text-muted-foreground">
-          <button
-            className="underline disabled:opacity-50"
-            disabled={slack.busy}
-            onClick={slack.load}
-          >
-            Refresh Slack
-          </button>
-        </div>
+        {slack.connected === false && (
+          <Button size="sm" disabled={slack.busy} onClick={slack.connect}>
+            Connect Slack
+          </Button>
+        )}
+        {slack.connected && (
+          <div className="flex gap-2 text-muted-foreground">
+            <button
+              className="underline disabled:opacity-50"
+              disabled={slack.busy}
+              onClick={slack.load}
+            >
+              Refresh Slack
+            </button>
+            <button className="underline" onClick={slack.disconnect}>
+              Disconnect
+            </button>
+          </div>
+        )}
         {slack.error && (
           <p className="break-words text-red-400">{slack.error}</p>
         )}

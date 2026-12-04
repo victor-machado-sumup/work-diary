@@ -5,6 +5,8 @@ export interface CalendarEvent {
   start: string;
   allDay: boolean;
   url: string;
+  /** Other confirmed attendees, as markdown. */
+  content?: string;
 }
 
 export interface CalendarApi {
@@ -42,6 +44,10 @@ export interface SlackActivity {
 }
 
 export interface SlackApi {
+  isConnected: () => Promise<boolean>;
+  /** Opens the browser for the Slack consent screen; resolves once approved. */
+  connect: () => Promise<void>;
+  disconnect: () => Promise<void>;
   getTodayActivity: () => Promise<SlackActivity[]>;
 }
 
@@ -117,7 +123,8 @@ export type SecretKey =
   | 'WORK_DIARY_GOOGLE_CLIENT_ID'
   | 'WORK_DIARY_GOOGLE_CLIENT_SECRET'
   | 'WORK_DIARY_GITHUB_TOKEN'
-  | 'WORK_DIARY_SLACK_TOKEN'
+  | 'WORK_DIARY_SLACK_CLIENT_ID'
+  | 'WORK_DIARY_SLACK_CLIENT_SECRET'
   | 'WORK_DIARY_JIRA_TOKEN';
 
 /** Where each secret currently comes from. Values are never sent to the renderer. */

@@ -1,5 +1,5 @@
 import type { SlackActivity } from '../shared/types';
-import { getSecret } from './secrets';
+import { getToken } from './slack-auth';
 import { getSetting } from './settings';
 import { getTodayRange } from './today';
 
@@ -41,10 +41,10 @@ async function call<T>(
   params: Record<string, string | number | undefined> = {},
   retry = true,
 ): Promise<T> {
-  const token = await getSecret('WORK_DIARY_SLACK_TOKEN');
+  const token = await getToken();
   if (!token) {
     throw new Error(
-      'Missing Slack token. Set WORK_DIARY_SLACK_TOKEN or add it in Settings.',
+      'Not connected to Slack. Use "Connect Slack" in the sidebar.',
     );
   }
   const qs = new URLSearchParams();
